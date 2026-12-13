@@ -36,6 +36,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          # ANGLE on SwiftShader renders MapLibre correctly; the default GLES translator drops circles, symbols and dashes.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: bash .github/smoke.sh
       - uses: actions/upload-artifact@v4
