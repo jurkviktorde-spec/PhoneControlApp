@@ -187,19 +187,20 @@ fun IcoTile(v: ImageVector, color: Color, box: Dp = 36.dp, icon: Dp = 18.dp, rad
 
 /** The three drifting blurred blobs behind everything. Radial gradients look like CSS blur on every Android version. */
 @Composable
-fun Blobs() {
+fun Blobs(overMap: Boolean = false) {
     val tr = rememberInfiniteTransition(label = "blobs")
     fun drift(delayMs: Int) = infiniteRepeatable<Float>(tween(8000, delayMs, FastOutSlowInEasing), RepeatMode.Reverse)
     val a by tr.animateFloat(0f, 1f, drift(0), label = "a")
     val b by tr.animateFloat(0f, 1f, drift(3000), label = "b")
     val c by tr.animateFloat(0f, 1f, drift(5500), label = "c")
-    Canvas(Modifier.fillMaxSize().background(C.Bg)) {
+    Canvas(if (overMap) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(C.Bg)) {
+        val k = if (overMap) 0.55f else 1f
         val u = size.width / 390f
         fun blob(cx: Float, cy: Float, r: Float, col: Color, alpha: Float, t: Float) {
             val x = (cx + 36 * t) * u
             val y = (cy + 44 * t) * u
             val rr = r * u * (1 + 0.12f * t) * 1.25f
-            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = alpha), col.copy(alpha = alpha * 0.45f), Color.Transparent),
+            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = alpha * k), col.copy(alpha = alpha * k * 0.45f), Color.Transparent),
                 center = Offset(x, y), radius = rr), rr, Offset(x, y))
         }
         blob(50f, 80f, 160f, Color(0xFF1E6F6A), 0.55f, a)

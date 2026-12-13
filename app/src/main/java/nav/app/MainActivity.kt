@@ -111,8 +111,9 @@ fun App(vm: AppVm) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Blobs()
         MapLayer(vm)
+        // Ring Recovery glow over the dark map; it only draws, so touches go through to the map.
+        Blobs(overMap = true)
         when (vm.screen) {
             Screen.SEARCH -> SearchScreen(vm)
             Screen.PREVIEW -> PreviewScreen(vm)
@@ -133,7 +134,8 @@ private fun MapLayer(vm: AppVm) {
     val mapView = remember {
         val start = vm.here ?: LatLon(55.751, 37.618)
         val opts = MapLibreMapOptions.createFromAttributes(ctx)
-            .textureMode(true).translucentTextureSurface(true)
+            // Default SurfaceView renderer: the translucent TextureView path crashed in the GL driver
+            // when navigation tilted the camera. The blobs are drawn over the map instead (see App()).
             .camera(CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (vm.here != null) 15.0 else 11.0).build())
             .logoEnabled(false)
             // Attribution (OSM, OpenFreeMap, traffic providers) is shown in Settings; the "i" button overlapped the cards.
