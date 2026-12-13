@@ -19,6 +19,11 @@ jobs:
           name: Navigator-apk
           run-id: ${{ github.event.workflow_run.id || github.run_id }}
           github-token: ${{ github.token }}
+      - name: Probe free services with the app's exact requests
+        run: |
+          U="https://router.project-osrm.org/route/v1/driving/7.4340,52.0960;7.6080,52.1320?overview=full&geometries=geojson&steps=true&alternatives=2&annotations=maxspeed"
+          curl -s -A "Navigator-Android/0.1" -o osrm.json -w "OSRM %{http_code}\n" "$U"; head -c 300 osrm.json; echo
+          curl -s -A "Navigator-Android/0.1" -o ph.json -w "Photon %{http_code}\n" "https://photon.komoot.io/api/?q=Greven&limit=2"; head -c 200 ph.json; echo
       - name: Pillow for screenshots
         run: pip install --user pillow || sudo apt-get install -y python3-pil
       - name: Enable KVM

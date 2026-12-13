@@ -258,6 +258,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
     private var lastProviderError: String? = null
 
+    /** Short human-readable reason, so a failure on the phone says what actually went wrong. */
+    fun describe(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "нет интернета или DNS (${e.message})"
+        is java.net.SocketTimeoutException -> "сервер не ответил вовремя"
+        is nav.core.HttpException -> "сервер ответил ошибкой ${e.code}: ${e.message?.take(140)}"
+        else -> "${e.javaClass.simpleName}: ${e.message?.take(160)}"
+    }
+
     fun pretty(source: String) = when (source) { "tomtom" -> "TomTom"; "here" -> "HERE"; "mapbox" -> "Mapbox"; else -> "демо" }
     fun loadRoutes() {
         val to = dest?.pos ?: return
@@ -272,7 +280,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     lastProviderError != null -> "Пробки: ${lastProviderError}"
                     else -> null
                 }
-            }.onFailure { routeError = "Не удалось построить маршрут: проверьте интернет" }
+            }.onFailure { e -> routeError = "Не удалось построить маршрут: " + describe(e) }
             routing = false
         }
     }
