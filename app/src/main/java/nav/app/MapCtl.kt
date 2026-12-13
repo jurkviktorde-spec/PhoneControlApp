@@ -205,6 +205,9 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     var debug: Set<String> = emptySet()
         set(v) {
             field = v
+            if ("sym-ignore" in v) listOf("pin", "car").forEach { style.getLayer(it)?.setProperties(iconIgnorePlacement(true)) }
+            if ("sym-viewport" in v) style.getLayer("car")?.setProperties(
+                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT))
             v.filter { it.startsWith("hide-") }.forEach { style.getLayer(it.removePrefix("hide-"))?.setProperties(visibility(Property.NONE)) }
         }
 
