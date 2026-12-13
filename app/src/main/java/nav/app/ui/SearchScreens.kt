@@ -188,8 +188,10 @@ fun PreviewScreen(vm: AppVm) {
                     val best = vm.fastestIndex()
                     vm.routes.forEachIndexed { i, r -> RouteCard(vm.minutes(r), nav.core.Texts.km(r.length), r.viaName, vm.delayMin(r), i == best, i == vm.sel) { vm.sel = i } }
                     vm.routeError?.let { Text(it, style = T.small.copy(color = C.Amber), modifier = Modifier.padding(horizontal = 4.dp)) }
-                    if (vm.routes.firstOrNull()?.source == "demo") Text("Пробки демонстрационные: добавьте ключ TomTom в настройках, чтобы видеть настоящие",
+                    val first = vm.routes.first()
+                    if (first.source == "demo") Text("Пробки демонстрационные: добавьте ключ TomTom, HERE или Mapbox в настройках",
                         style = T.small.copy(color = C.Amber), modifier = Modifier.padding(horizontal = 4.dp))
+                    else Text("Пробки: " + first.sources.joinToString(" + ") { vm.pretty(it) }, style = T.small, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
             Legend()

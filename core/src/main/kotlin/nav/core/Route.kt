@@ -48,8 +48,10 @@ class Route(
     /** Provider's travel time on empty roads. */
     val noTrafficSec: Double,
     val viaName: String,
-    /** "tomtom" for live traffic, "demo" for the offline fallback. */
+    /** Provider of the geometry: "tomtom", "here", "mapbox", or "demo" for the offline fallback. */
     val source: String,
+    /** Every provider whose traffic went into [segs]. */
+    val sources: List<String> = listOf(source),
 ) {
     val length get() = line.length
     val delaySec get() = (travelSec - noTrafficSec).coerceAtLeast(0.0)
@@ -78,7 +80,7 @@ class Route(
             out.add(Seg(maxOf(s.from, from), minOf(s.to, to), kmh, Flow.JAM))
             if (s.to > to) out.add(s.copy(from = to))
         }
-        return Route(line, out, maneuvers, streets, limits, travelSec, noTrafficSec, viaName, source)
+        return Route(line, out, maneuvers, streets, limits, travelSec, noTrafficSec, viaName, source, sources)
     }
 
     /** First jam (or dense traffic) stretch that starts ahead of d. */

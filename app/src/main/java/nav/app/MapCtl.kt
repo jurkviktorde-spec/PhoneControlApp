@@ -9,6 +9,8 @@ import android.view.animation.LinearInterpolator
 import nav.core.Flow
 import nav.core.LatLon
 import nav.core.Route
+import nav.core.Here
+import nav.core.Mapbox
 import nav.core.TomTom
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -45,6 +47,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
+import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -107,16 +110,40 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     private fun ll(p: LatLon) = Point.fromLngLat(p.lon, p.lat)
     private fun line(pts: List<LatLon>) = LineString.fromLngLats(pts.map { ll(it) })
 
-    fun setTraffic(key: String?, on: Boolean) {
-        val want = if (on && !key.isNullOrBlank()) key else null
+    /** City traffic layer under the route: Mapbox vector lines in our colors, else TomTom or HERE raster tiles. */
+    fun setTraffic(tomtom: String, here: String, mapbox: String, on: Boolean) {
+        val want = when {
+            !on -> null
+            mapbox.isNotBlank() -> "mb:$mapbox"
+            tomtom.isNotBlank() -> "tt:$tomtom"
+            here.isNotBlank() -> "he:$here"
+            else -> null
+        }
         if (want == trafficKey) return
         style.getLayer("traffic")?.let { style.removeLayer(it) }
         style.getSource("traffic")?.let { style.removeSource(it) }
         trafficKey = want
         if (want == null) return
-        val ts = TileSet("2.2.0", TomTom.flowTiles(want))
-        style.addSource(RasterSource("traffic", ts, 256))
-        style.addLayerBelow(RasterLayer("traffic", "traffic").withProperties(rasterOpacity(0.55f)), "alt")
+        val key = want.substring(3)
+        when (want.take(3)) {
+            "mb:" -> {
+                val ts = TileSet("2.2.0", Mapbox.trafficTiles(key)).apply { setMinZoom(0f); setMaxZoom(16f) }
+                style.addSource(VectorSource("traffic", ts))
+                val c = Expression.get("congestion")
+                style.addLayerBelow(LineLayer("traffic", "traffic").withProperties(
+                    lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+                    lineColor(Expression.match(c, Expression.color(android.graphics.Color.parseColor(MINT)),
+                        Expression.stop("moderate", Expression.color(android.graphics.Color.parseColor(AMBER))),
+                        Expression.stop("heavy", Expression.color(android.graphics.Color.parseColor(RED))),
+                        Expression.stop("severe", Expression.color(android.graphics.Color.parseColor("#C0392B"))))),
+                    lineWidth(3f), lineOpacity(0.55f)).apply { sourceLayer = "traffic" }, "alt")
+            }
+            else -> {
+                val url = if (want.startsWith("tt:")) TomTom.flowTiles(key) else Here.flowTiles(key)
+                style.addSource(RasterSource("traffic", TileSet("2.2.0", url), 256))
+                style.addLayerBelow(RasterLayer("traffic", "traffic").withProperties(rasterOpacity(0.55f)), "alt")
+            }
+        }
     }
 
     /** Selected route colored by traffic (periwinkle when traffic is off), alternatives dashed. */

@@ -283,7 +283,7 @@ object Fallback {
         else -> Turn.STRAIGHT
     }
 
-    fun parseOsrm(r: JSONObject): Route? {
+    fun parseOsrm(r: JSONObject, source: String = "demo"): Route? {
         val coords = r.getJSONObject("geometry").getJSONArray("coordinates")
         val pts = (0 until coords.length()).map { val c = coords.getJSONArray(it); LatLon(c.getDouble(1), c.getDouble(0)) }
         if (pts.size < 2) return null
@@ -297,6 +297,8 @@ object Fallback {
         var d = 0.0
         val legs = r.getJSONArray("legs")
         val limits = ArrayList<SpeedLimit>()
+        var pairKmh: DoubleArray? = null
+        var pairFlow: Array<Flow>? = null
         for (l in 0 until legs.length()) {
             val leg = legs.getJSONObject(l)
             val steps = leg.getJSONArray("steps")
@@ -311,6 +313,7 @@ object Fallback {
                 val dur = st.optDouble("duration", 0.0)
                 if (len > 0) {
                     intervals.add(SegBuilder.Interval(d, d + len, dur.coerceAtLeast(1.0)))
+                    if (source != "demo") { d += len; continue }
                     // Demo traffic: deterministic made-up jams so the UI can be tried without a key.
                     val h = abs((name.hashCode() * 31 + i * 7919 + (System.currentTimeMillis() / 3_600_000).toInt()) % 100)
                     if (len > 300 && h < 30) {
@@ -321,8 +324,18 @@ object Fallback {
                 }
                 d += len
             }
+            val ann = leg.optJSONObject("annotation")
+            val spd = ann?.optJSONArray("speed")
+            if (source == "mapbox" && spd != null && spd.length() == pts.size - 1) {
+                val cong = ann.optJSONArray("congestion_numeric")
+                pairKmh = DoubleArray(spd.length()) { spd.optDouble(it, 10.0) * 3.6 }
+                pairFlow = Array(spd.length()) {
+                    val c = cong?.let { a -> if (a.isNull(it)) null else a.optInt(it) }
+                    Mapbox.flowOf(c, pairKmh!![it])
+                }
+            }
             // Speed limits from OSM maxspeed tags, one per pair of coordinates.
-            val ms = leg.optJSONObject("annotation")?.optJSONArray("maxspeed")
+            val ms = ann?.optJSONArray("maxspeed")
             if (ms != null && ms.length() == pts.size - 1) {
                 for (j in 0 until ms.length()) {
                     val o = ms.optJSONObject(j) ?: continue
@@ -336,11 +349,15 @@ object Fallback {
                 }
             }
         }
-        val segs = SegBuilder.build(L, intervals, overlays)
-        val travel = segs.sumOf { it.length / (it.speedKmh / 3.6) }
+        val pk = pairKmh
+        val pf = pairFlow
+        val segs = if (pk != null && pf != null) PairSegs.build(line, pk, pf) else SegBuilder.build(L, intervals, overlays)
+        val travel = if (source == "mapbox") r.optDouble("duration", segs.sumOf { it.length / (it.speedKmh / 3.6) })
+            else segs.sumOf { it.length / (it.speedKmh / 3.6) }
+        val free = if (source == "mapbox") r.optDouble("duration_typical", travel) else r.optDouble("duration", travel)
         val streets = RouteKit.streetsFrom(maneuvers)
-        return Route(line, segs, maneuvers, streets, limits, travel, r.optDouble("duration", travel),
-            RouteKit.viaName(streets, L), "demo")
+        return Route(line, segs, maneuvers, streets, limits, travel, free,
+            RouteKit.viaName(streets, L), source)
     }
 
     fun search(q: String, near: LatLon?): List<Place> {

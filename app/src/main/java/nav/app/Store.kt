@@ -17,6 +17,14 @@ class Store(ctx: Context) {
         get() = p.getString("tomtom", "") ?: ""
         set(v) = p.edit().putString("tomtom", v.trim()).apply()
 
+    var hereKey: String
+        get() = p.getString("here", "") ?: ""
+        set(v) = p.edit().putString("here", v.trim()).apply()
+
+    var mapboxKey: String
+        get() = p.getString("mapbox", "") ?: ""
+        set(v) = p.edit().putString("mapbox", v.trim()).apply()
+
     var trafficOn: Boolean
         get() = p.getBoolean("traffic", true)
         set(v) = p.edit().putBoolean("traffic", v).apply()

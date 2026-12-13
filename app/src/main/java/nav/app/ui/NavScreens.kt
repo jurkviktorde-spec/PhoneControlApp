@@ -155,7 +155,11 @@ fun NavScreen(vm: AppVm) {
                         }
                     }
                 } else {
-                    val upd = if (!vm.hasKey) "Пробки: демо, ключ TomTom в настройках" else if (vm.rerouting) "Перестраиваю маршрут…" else "Пробки обновлены в ${hhmm(vm.trafficAt)}"
+                    val upd = when {
+                        !vm.hasKey -> "Пробки: демо, ключи в настройках"
+                        vm.rerouting -> "Перестраиваю маршрут…"
+                        else -> r.sources.joinToString(" + ") { vm.pretty(it) } + ", обновлено в ${hhmm(vm.trafficAt)}"
+                    }
                     Text(upd, style = T.small, modifier = Modifier.weight(1f).padding(start = 4.dp))
                 }
                 Tap({ vm.endNav() }, Modifier.size(44.dp), RoundedCornerShape(12.dp), SolidColor(tint(C.Red, 0.14f)), tint(C.Red, 0.35f)) {

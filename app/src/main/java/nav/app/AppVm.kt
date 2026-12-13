@@ -16,12 +16,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nav.core.Eta
 import nav.core.Fallback
+import nav.core.Fusion
+import nav.core.Here
+import nav.core.Mapbox
 import nav.core.Flow
 import nav.core.Geo
 import nav.core.LatLon
@@ -47,7 +51,16 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var gpsBearing by mutableStateOf<Double?>(null)
     var trafficOn by mutableStateOf(store.trafficOn)
     var tomtomKey by mutableStateOf(store.tomtomKey.ifBlank { BuildConfig.TOMTOM_KEY })
-    val hasKey get() = tomtomKey.isNotBlank()
+    var hereKey by mutableStateOf(store.hereKey)
+    var mapboxKey by mutableStateOf(store.mapboxKey)
+    /** True when at least one live traffic source has a key. */
+    val hasKey get() = tomtomKey.isNotBlank() || hereKey.isNotBlank() || mapboxKey.isNotBlank()
+    /** Live sources with keys, in priority order for route geometry. */
+    val liveSources: List<String> get() = buildList {
+        if (tomtomKey.isNotBlank()) add("TomTom")
+        if (hereKey.isNotBlank()) add("HERE")
+        if (mapboxKey.isNotBlank()) add("Mapbox")
+    }
     /** Map center, used as the start when there is no GPS fix (handy for the simulator). */
     var mapCenter: LatLon? = null
     /** Bumped whenever map data changes in a way that snapshot reads can't see (lists we mutate). */
@@ -164,8 +177,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             searching = true
             val near = here ?: mapCenter
             val r = withContext(Dispatchers.IO) {
-                runCatching { if (hasKey) TomTom.search(tomtomKey, q, near) else Fallback.search(q, near) }
-                    .recoverCatching { if (hasKey) Fallback.search(q, near) else throw it }
+                runCatching {
+                    when {
+                        tomtomKey.isNotBlank() -> TomTom.search(tomtomKey, q, near)
+                        hereKey.isNotBlank() -> Here.search(hereKey, q, near)
+                        else -> Fallback.search(q, near)
+                    }
+                }.recoverCatching { if (hasKey) Fallback.search(q, near) else throw it }
             }
             searching = false
             r.onSuccess { results = it; searchError = if (it.isEmpty()) "Ничего не нашлось" else null }
@@ -204,20 +222,43 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun toggleTraffic() { trafficOn = !trafficOn; store.trafficOn = trafficOn }
 
-    fun saveKey(k: String) {
-        store.tomtomKey = k
-        tomtomKey = k.trim().ifBlank { BuildConfig.TOMTOM_KEY }
+    fun saveKeys(tomtom: String, here: String, mapbox: String) {
+        store.tomtomKey = tomtom; store.hereKey = here; store.mapboxKey = mapbox
+        tomtomKey = tomtom.trim().ifBlank { BuildConfig.TOMTOM_KEY }
+        hereKey = here.trim(); mapboxKey = mapbox.trim()
         TomTom.speedLimitSections = true
     }
 
     // ================= routes =================
 
+    /**
+     * Asks every traffic source with a key at once, takes route geometry from the first that answered
+     * (TomTom, then HERE, then Mapbox) and fuses all sources' speeds along each route.
+     * Without any key, or if all fail, falls back to OSRM with demo traffic.
+     */
     private suspend fun fetchRoutes(from: LatLon, to: LatLon, bearing: Double?): Result<List<Route>> = withContext(Dispatchers.IO) {
-        runCatching { if (hasKey) TomTom.routes(tomtomKey, from, to, bearing) else Fallback.routes(from, to) }
-            .recoverCatching { e -> if (hasKey) Fallback.routes(from, to).also { lastProviderError = e.message } else throw e }
+        val tt = tomtomKey; val hk = hereKey; val mk = mapboxKey
+        val jobs = buildList {
+            if (tt.isNotBlank()) add("tomtom" to async { runCatching { TomTom.routes(tt, from, to, bearing) } })
+            if (hk.isNotBlank()) add("here" to async { runCatching { Here.routes(hk, from, to) } })
+            if (mk.isNotBlank()) add("mapbox" to async { runCatching { Mapbox.routes(mk, from, to) } })
+        }
+        val got = jobs.map { (name, d) -> name to d.await() }
+        val failed = got.filter { it.second.isFailure }.map { it.first }
+        val ok = got.mapNotNull { (n, r) -> r.getOrNull()?.takeIf { it.isNotEmpty() }?.let { n to it } }
+        if (ok.isEmpty()) {
+            return@withContext runCatching { Fallback.routes(from, to) }.onSuccess {
+                if (jobs.isNotEmpty()) lastProviderError = "все источники пробок недоступны"
+            }
+        }
+        lastProviderError = if (failed.isNotEmpty()) "не ответили: " + failed.joinToString { pretty(it) } else null
+        val primary = ok.first().second
+        val others = ok.drop(1).toMap()
+        Result.success(primary.map { Fusion.fuse(it, others) })
     }
     private var lastProviderError: String? = null
 
+    fun pretty(source: String) = when (source) { "tomtom" -> "TomTom"; "here" -> "HERE"; "mapbox" -> "Mapbox"; else -> "демо" }
     fun loadRoutes() {
         val to = dest?.pos ?: return
         val from = here ?: mapCenter ?: return run { routeError = "Нет местоположения: включите геолокацию" }
@@ -228,7 +269,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 routes = it
                 routeError = when {
                     it.isEmpty() -> "Маршрут не найден"
-                    lastProviderError != null -> "TomTom не ответил, показан маршрут без живых пробок"
+                    lastProviderError != null -> "Пробки: ${lastProviderError}"
                     else -> null
                 }
             }.onFailure { routeError = "Не удалось построить маршрут: проверьте интернет" }

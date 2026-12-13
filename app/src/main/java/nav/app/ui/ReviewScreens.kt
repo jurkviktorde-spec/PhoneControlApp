@@ -200,10 +200,11 @@ private fun ForecastCard(st: TripStats) {
 
 @Composable
 fun SettingsScreen(vm: AppVm) {
-    var key by remember { mutableStateOf(vm.store.tomtomKey) }
-    var show by remember { mutableStateOf(false) }
+    var tomtom by remember { mutableStateOf(vm.store.tomtomKey) }
+    var here by remember { mutableStateOf(vm.store.hereKey) }
+    var mapbox by remember { mutableStateOf(vm.store.mapboxKey) }
+    var saved by remember { mutableStateOf(false) }
     var rec by remember { mutableStateOf(vm.store.recordByDefault) }
-    val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
         .padding(horizontal = 12.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Tap({ vm.screen = Screen.SEARCH }, Modifier.padding(start = 6.dp).heightIn(min = 44.dp)) {
@@ -214,26 +215,16 @@ fun SettingsScreen(vm: AppVm) {
         Text("Настройки", style = T.h(28), modifier = Modifier.padding(start = 10.dp))
 
         Column(Modifier.fillMaxWidth().glass(22.dp, SolidColor(C.Panel)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Пробки: ключ TomTom", style = T.base.copy(fontWeight = FontWeight.SemiBold))
-            Text("С ключом навигатор строит маршруты по живым пробкам, показывает слой пробок и находит адреса через TomTom. Бесплатно до 2500 запросов в день. Ключ хранится только на телефоне.",
+            Text("Источники пробок", style = T.base.copy(fontWeight = FontWeight.SemiBold))
+            Text("Навигатор спрашивает все источники с ключом одновременно и берёт по каждому участку медиану их скоростей. Чем больше источников, тем точнее прогноз. Ключи бесплатные и хранятся только на телефоне.",
                 style = T.small.copy(lineHeight = 17.sp))
-            Row(Modifier.fillMaxWidth().height(48.dp).glass(14.dp, SolidColor(Color(0x0FFFFFFF))).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    if (key.isEmpty()) Text("Вставьте API key", style = T.base.copy(color = C.Sub))
-                    BasicTextField(key, { key = it }, singleLine = true, textStyle = T.base, cursorBrush = SolidColor(C.Mint),
-                        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                }
-                Tap({ show = !show }, Modifier.padding(start = 8.dp)) { Text(if (show) "скрыть" else "показать", style = T.small.copy(color = C.Mint)) }
+            KeyField("TomTom", "2500 запросов в день", tomtom, { tomtom = it }, "https://developer.tomtom.com/user/register")
+            KeyField("HERE", "30 000 маршрутов в месяц", here, { here = it }, "https://platform.here.com/sign-up")
+            KeyField("Mapbox", "100 000 маршрутов в месяц, токен pk.…", mapbox, { mapbox = it }, "https://account.mapbox.com/auth/signup/")
+            Tap({ vm.saveKeys(tomtom, here, mapbox); saved = true }, Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), SolidColor(C.Mint)) {
+                Text(if (saved) "Сохранено" else "Сохранить ключи", style = T.base.copy(color = C.Bg, fontWeight = FontWeight.Bold))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tap({ vm.saveKey(key) }, Modifier.weight(1f).height(44.dp), RoundedCornerShape(12.dp), SolidColor(C.Mint)) {
-                    Text("Сохранить", style = T.base.copy(color = C.Bg, fontWeight = FontWeight.Bold))
-                }
-                Tap({ uri.openUri("https://developer.tomtom.com/user/register") }, Modifier.weight(1f).height(44.dp), RoundedCornerShape(12.dp), SolidColor(Color(0x0FFFFFFF)), Color(0x24FFFFFF)) {
-                    Text("Получить ключ", style = T.base.copy(fontWeight = FontWeight.SemiBold))
-                }
-            }
-            Text(if (vm.hasKey) "Статус: живые пробки включены" else "Статус: демо-пробки (без ключа)",
+            Text(if (vm.hasKey) "Живые пробки: " + vm.liveSources.joinToString(" + ") else "Сейчас демо-пробки: добавьте хотя бы один ключ",
                 style = T.small.copy(color = if (vm.hasKey) C.Mint else C.Amber))
         }
 
@@ -253,7 +244,7 @@ fun SettingsScreen(vm: AppVm) {
                     colors = SwitchDefaults.colors(checkedThumbColor = C.Bg, checkedTrackColor = C.Mint, uncheckedTrackColor = Color(0x1AFFFFFF)))
             }
         }
-        Text("Карта © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles. Пробки и маршруты © TomTom. Запасные маршруты: OSRM, поиск: Photon.",
+        Text("Карта © OpenStreetMap contributors, OpenFreeMap, OpenMapTiles. Пробки и маршруты © TomTom, HERE, Mapbox. Запасные маршруты: OSRM, поиск: Photon.",
             style = T.small.copy(fontSize = 11.sp, lineHeight = 15.sp), modifier = Modifier.padding(horizontal = 10.dp))
         Spacer(Modifier.height(20.dp))
     }
@@ -269,5 +260,26 @@ private fun PlaceSetting(label: String, value: String?, onSet: () -> Unit, onCle
             Text(if (value == null) "Задать" else "Изменить", style = T.small.copy(color = C.Mint, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 12.dp))
         }
         if (value != null) Tap(onClear, Modifier.size(36.dp), RoundedCornerShape(10.dp), SolidColor(Color(0x0FFFFFFF))) { Ico(Icons.close, C.Sub, 12.dp) }
+    }
+}
+
+@Composable
+private fun KeyField(name: String, limit: String, value: String, onChange: (String) -> Unit, signup: String) {
+    var show by remember { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(name, style = T.base.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+            Text("  $limit", style = T.small, modifier = Modifier.weight(1f))
+            Tap({ uri.openUri(signup) }) { Text("получить ключ", style = T.small.copy(color = C.Mint)) }
+        }
+        Row(Modifier.fillMaxWidth().height(46.dp).glass(14.dp, SolidColor(Color(0x0FFFFFFF))).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) Text("Вставьте ключ", style = T.base.copy(color = C.Sub))
+                BasicTextField(value, onChange, singleLine = true, textStyle = T.base, cursorBrush = SolidColor(C.Mint),
+                    visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            }
+            if (value.isNotEmpty()) Tap({ show = !show }, Modifier.padding(start = 8.dp)) { Text(if (show) "скрыть" else "показать", style = T.small.copy(color = C.Mint)) }
+        }
     }
 }
