@@ -57,7 +57,7 @@ shot 10-review-scrolled
 adb shell input keyevent 4; sleep 3
 tap_text "Последняя"; sleep 1; adb shell input keyevent 4; sleep 2
 shot 11-search-again
-adb shell input tap 990 250; sleep 3
+adb shell input tap 975 180; sleep 3
 shot 12-settings
 
 adb logcat -d > smoke/logcat.txt
