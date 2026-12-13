@@ -263,7 +263,7 @@ object TomTom {
 object Fallback {
     fun routes(from: LatLon, to: LatLon): List<Route> {
         val url = "https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}" +
-            "?overview=full&geometries=geojson&steps=true&alternatives=true&annotations=maxspeed"
+            "?overview=full&geometries=geojson&steps=true&alternatives=true"
         val root = JSONObject(Http.get(url))
         val arr = root.optJSONArray("routes") ?: return emptyList()
         return (0 until arr.length()).mapNotNull { parseOsrm(arr.getJSONObject(it)) }
@@ -334,7 +334,7 @@ object Fallback {
                     Mapbox.flowOf(c, pairKmh!![it])
                 }
             }
-            // Speed limits from OSM maxspeed tags, one per pair of coordinates.
+            // Speed limits from maxspeed annotations (Mapbox), one per pair of coordinates.
             val ms = ann?.optJSONArray("maxspeed")
             if (ms != null && ms.length() == pts.size - 1) {
                 for (j in 0 until ms.length()) {

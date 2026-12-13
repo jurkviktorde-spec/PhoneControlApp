@@ -220,7 +220,7 @@ fun SettingsScreen(vm: AppVm) {
                 style = T.small.copy(lineHeight = 17.sp))
             KeyField("TomTom", "2500 запросов в день", tomtom, { tomtom = it }, "https://developer.tomtom.com/user/register")
             KeyField("HERE", "30 000 маршрутов в месяц", here, { here = it }, "https://platform.here.com/sign-up")
-            KeyField("Mapbox", "100 000 маршрутов в месяц, токен pk.…", mapbox, { mapbox = it }, "https://account.mapbox.com/auth/signup/")
+            KeyField("Mapbox", "100 000 маршрутов в месяц", mapbox, { mapbox = it }, "https://account.mapbox.com/auth/signup/")
             Tap({ vm.saveKeys(tomtom, here, mapbox); saved = true }, Modifier.fillMaxWidth().height(44.dp), RoundedCornerShape(12.dp), SolidColor(C.Mint)) {
                 Text(if (saved) "Сохранено" else "Сохранить ключи", style = T.base.copy(color = C.Bg, fontWeight = FontWeight.Bold))
             }
