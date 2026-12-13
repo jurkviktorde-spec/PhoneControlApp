@@ -1,11 +1,9 @@
 package nav.app
 
-import android.animation.ValueAnimator
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
-import android.view.animation.LinearInterpolator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import nav.core.Flow
 import nav.core.LatLon
 import nav.core.Route
@@ -72,14 +70,9 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     private val passed = src("passed")
     private val track = src("track")
     private val trackStart = src("track-start")
-    private val pin = src("pin")
-    private val car = src("car")
     private var trafficKey: String? = null
-    private var halo: ValueAnimator? = null
 
     init {
-        style.addImage("pin", pinBitmap())
-        style.addImage("car", carBitmap())
         val round = arrayOf(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND))
         style.addLayer(LineLayer("alt", "alt").withProperties(*round, lineColor("rgba(255,255,255,0.30)"), lineWidth(6f), lineDasharray(arrayOf(0.35f, 1.7f))))
         style.addLayer(LineLayer("casing", "casing").withProperties(*round, lineColor(BG), lineWidth(14f), lineOpacity(0.85f)))
@@ -88,29 +81,33 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
         style.addLayer(LineLayer("track-casing", "track").withProperties(*round, lineColor(BG), lineWidth(14f), lineOpacity(0.85f)))
         style.addLayer(LineLayer("track", "track").withProperties(*round, lineColor(Expression.get("c")), lineWidth(8f)))
         style.addLayer(CircleLayer("track-start", "track-start").withProperties(circleRadius(7f), circleColor(BG), circleStrokeColor("#EEF1F8"), circleStrokeWidth(3f)))
-        style.addLayer(SymbolLayer("pin", "pin").withProperties(iconImage("pin"), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(false)))
-        style.addLayer(CircleLayer("car-halo", "car").withProperties(circleColor(MINT), circleRadius(18f), circleOpacity(0.5f)))
-        style.addLayer(SymbolLayer("car", "car").withProperties(iconImage("car"), iconRotate(Expression.get("b")),
-            iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-            iconAllowOverlap(true), iconIgnorePlacement(false)))
-        // The pulsing halo around the car (CSS @keyframes halo: scale .6→1.6, opacity .7→0 over 1.8 s).
-        halo = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1800; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
-            addUpdateListener {
-                val t = it.animatedValue as Float
-                val eased = 1 - (1 - t) * (1 - t)
-                style.getLayer("car-halo")?.setProperties(circleRadius(18f * (0.6f + eased)), circleOpacity(0.7f * (1 - eased)))
-            }
-            start()
-        }
+        map.addOnCameraMoveListener { project() }
+        map.addOnCameraIdleListener { project() }
     }
 
-    fun dispose() { halo?.cancel() }
+    // The car and the destination pin are drawn by Compose over the map (MapMarks), not as MapLibre
+    // icon symbols: icon symbols on a rotated (heading-up) map crashed the GL driver on the emulator.
+    private var carAt: LatLon? = null
+    private var carBearing = 0.0
+    private var pinAt: LatLon? = null
+    var marks by mutableStateOf(Marks())
+        private set
+    var haloOn by mutableStateOf(true)
+        private set
 
-    fun halo(on: Boolean) {
-        if (on) { if (halo?.isRunning != true) halo?.start() }
-        else { halo?.cancel(); style.getLayer("car-halo")?.setProperties(visibility(Property.NONE)) }
+    private fun project() {
+        val pr = map.projection
+        val cam = map.cameraPosition.bearing
+        marks = Marks(
+            car = carAt?.let { pr.toScreenLocation(LatLng(it.lat, it.lon)).let { q -> Offset(q.x, q.y) } },
+            carRot = (carBearing - cam).toFloat(),
+            pin = pinAt?.let { pr.toScreenLocation(LatLng(it.lat, it.lon)).let { q -> Offset(q.x, q.y) } },
+        )
     }
+
+    fun dispose() {}
+
+    fun halo(on: Boolean) { haloOn = on }
 
     private fun ll(p: LatLon) = Point.fromLngLat(p.lon, p.lat)
     private fun line(pts: List<LatLon>) = LineString.fromLngLats(pts.map { ll(it) })
@@ -154,7 +151,8 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     /** Selected route colored by traffic (periwinkle when traffic is off), alternatives dashed. */
     fun showRoutes(main: Route?, alts: List<Route>, trafficOn: Boolean, from: Double = 0.0) {
         if (main == null) {
-            listOf(alt, casing, segs, pin).forEach { it.setGeoJson(empty) }
+            listOf(alt, casing, segs).forEach { it.setGeoJson(empty) }
+            pinAt = null; project()
             return
         }
         alt.setGeoJson(FeatureCollection.fromFeatures(alts.map { Feature.fromGeometry(line(it.line.pts)) }))
@@ -165,7 +163,7 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
             }
         }
         segs.setGeoJson(FeatureCollection.fromFeatures(fs))
-        pin.setGeoJson(Feature.fromGeometry(ll(main.line.pts.last())))
+        pinAt = main.line.pts.last(); project()
     }
 
     fun setPassed(pts: List<LatLon>) {
@@ -173,18 +171,18 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     }
 
     fun setCar(p: LatLon?, bearing: Double) {
-        if (p == null) { car.setGeoJson(empty); return }
-        car.setGeoJson(Feature.fromGeometry(ll(p)).also { it.addNumberProperty("b", bearing) })
+        carAt = p; carBearing = bearing; project()
     }
 
     /** Recorded track: runs colored by own speed, start ring and finish pin. */
     fun showTrack(runs: List<Pair<List<LatLon>, Flow>>?) {
         if (runs.isNullOrEmpty()) { track.setGeoJson(empty); trackStart.setGeoJson(empty); return }
+        pinAt = runs.last().first.last()
         track.setGeoJson(FeatureCollection.fromFeatures(runs.filter { it.first.size >= 2 }.map { (pts, f) ->
             Feature.fromGeometry(line(pts)).also { it.addStringProperty("c", flowColor(f)) }
         }))
         trackStart.setGeoJson(Feature.fromGeometry(ll(runs.first().first.first())))
-        pin.setGeoJson(Feature.fromGeometry(ll(runs.last().first.last())))
+        project()
     }
 
     fun fit(pts: List<LatLon>, top: Int, bottom: Int, side: Int = 40, durationMs: Int = 800) {
@@ -205,9 +203,6 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     var debug: Set<String> = emptySet()
         set(v) {
             field = v
-            if ("sym-ignore" in v) listOf("pin", "car").forEach { style.getLayer(it)?.setProperties(iconIgnorePlacement(true)) }
-            if ("sym-viewport" in v) style.getLayer("car")?.setProperties(
-                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT))
             v.filter { it.startsWith("hide-") }.forEach { style.getLayer(it.removePrefix("hide-"))?.setProperties(visibility(Property.NONE)) }
         }
 
@@ -221,38 +216,7 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
         if (fly || "cam-noease" in debug) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
         else map.easeCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs, false)
     }
-
-    // ---- bitmaps ----
-
-    private fun bmp(wDp: Float, hDp: Float, draw: Canvas.(Float) -> Unit): Bitmap {
-        val d = density
-        val b = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
-        Canvas(b).apply { scale(d, d); draw(d) }
-        return b
-    }
-
-    /** Amber teardrop pin from the mockup (path M0 0 C -4 -10 -13 -14 -13 -24 A 13 13 0 1 1 13 -24 ...). */
-    private fun pinBitmap() = bmp(30f, 40f) {
-        translate(15f, 39f)
-        val p = Path().apply {
-            moveTo(0f, 0f)
-            cubicTo(-4f, -10f, -13f, -14f, -13f, -24f)
-            arcTo(-13f, -37f, 13f, -11f, 180f, 180f, false)
-            cubicTo(13f, -14f, 4f, -10f, 0f, 0f)
-            close()
-        }
-        drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor(AMBER) })
-        drawCircle(0f, -24f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor(BG) })
-    }
-
-    /** Mint disc with dark ring and arrow, pointing up (north) before rotation. */
-    private fun carBitmap() = bmp(32f, 32f) {
-        translate(16f, 16f)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor(MINT) }
-        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor(BG); style = Paint.Style.STROKE; strokeWidth = 3f }
-        drawCircle(0f, 0f, 13f, fill)
-        drawCircle(0f, 0f, 13f, ring)
-        val arrow = Path().apply { moveTo(0f, -7f); lineTo(5f, 5f); lineTo(0f, 2f); lineTo(-5f, 5f); close() }
-        drawPath(arrow, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.parseColor(BG) })
-    }
 }
+
+/** Screen positions (px) of the car and the destination pin for the Compose overlay. */
+data class Marks(val car: Offset? = null, val carRot: Float = 0f, val pin: Offset? = null)

@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -178,6 +180,7 @@ private fun MapLayer(vm: AppVm) {
     AndroidView({ mapView }, Modifier.fillMaxSize())
 
     val c = ctl ?: return
+    MapMarks(c)
 
     LaunchedEffect(c, vm.debug) { c.halo("nohalo" !in vm.debug); c.debug = vm.debug }
     LaunchedEffect(c, vm.trafficOn, vm.tomtomKey, vm.hereKey, vm.mapboxKey) { c.setTraffic(vm.tomtomKey, vm.hereKey, vm.mapboxKey, vm.trafficOn) }
@@ -248,6 +251,48 @@ private fun MapLayer(vm: AppVm) {
     LaunchedEffect(c, vm.pos, vm.heading) {
         if (vm.screen == Screen.NAV && vm.camPhase == 2 && vm.following && "nocam" !in vm.debug) {
             vm.pos?.let { c.follow(it, vm.heading, if (vm.simMode) 260 else 1000, fly = false) }
+        }
+    }
+}
+
+/** Car (mint disc with arrow and pulsing halo) and amber teardrop pin from the mockup, drawn over the map. */
+@Composable
+private fun MapMarks(c: MapCtl) {
+    val m = c.marks
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "halo")
+    val ph by tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.LinearEasing)), label = "ph")
+    val mint = androidx.compose.ui.graphics.Color(0xFF7EE3CF)
+    val amber = androidx.compose.ui.graphics.Color(0xFFF2B36B)
+    val bg = androidx.compose.ui.graphics.Color(0xFF0A0F1E)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val d = density
+        m.pin?.let { p ->
+            translate(p.x, p.y) {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, 0f)
+                    cubicTo(-4 * d, -10 * d, -13 * d, -14 * d, -13 * d, -24 * d)
+                    arcTo(androidx.compose.ui.geometry.Rect(-13 * d, -37 * d, 13 * d, -11 * d), 180f, 180f, false)
+                    cubicTo(13 * d, -14 * d, 4 * d, -10 * d, 0f, 0f)
+                    close()
+                }
+                drawPath(path, amber)
+                drawCircle(bg, 5 * d, androidx.compose.ui.geometry.Offset(0f, -24 * d))
+            }
+        }
+        m.car?.let { p ->
+            if (c.haloOn) {
+                val e = 1 - (1 - ph) * (1 - ph)
+                drawCircle(mint.copy(alpha = 0.7f * (1 - e)), 18 * d * (0.6f + e), p)
+            }
+            drawCircle(mint, 13 * d, p)
+            drawCircle(bg, 13 * d, p, style = androidx.compose.ui.graphics.drawscope.Stroke(3 * d))
+            rotate(m.carRot, p) {
+                val a = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(p.x, p.y - 7 * d); lineTo(p.x + 5 * d, p.y + 5 * d); lineTo(p.x, p.y + 2 * d); lineTo(p.x - 5 * d, p.y + 5 * d); close()
+                }
+                drawPath(a, bg)
+            }
         }
     }
 }
