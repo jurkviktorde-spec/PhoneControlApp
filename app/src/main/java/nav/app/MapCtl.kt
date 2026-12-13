@@ -195,10 +195,10 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
         map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
     }
 
-    /** Heading-up follow camera; the car sits a little below the middle like in the mockup. */
+    /** Heading-up follow camera without tilt, as in the mockup (zoom + rotate); the car sits a little below the middle. */
     fun follow(p: LatLon, bearing: Double, durationMs: Int, fly: Boolean) {
         val d = density.toDouble()
-        val cp = CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(17.0).tilt(45.0).bearing(bearing)
+        val cp = CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(17.0).tilt(0.0).bearing(bearing)
             .padding(0.0, 260 * d, 0.0, 140 * d).build()
         if (fly) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
         else map.easeCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs, false)
