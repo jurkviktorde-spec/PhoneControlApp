@@ -177,7 +177,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun pickHome() { home?.let { choose(it) } ?: run { pickMode = PickMode.HOME; showFavs = false } }
     fun pickWork() { work?.let { choose(it) } ?: run { pickMode = PickMode.WORK; showFavs = false } }
-    fun setPickMode(m: PickMode) { pickMode = m; showFavs = false; if (screen != Screen.SEARCH) screen = Screen.SEARCH }
+    fun startPicking(m: PickMode) { pickMode = m; showFavs = false; if (screen != Screen.SEARCH) screen = Screen.SEARCH }
     fun toggleFavs() { showFavs = !showFavs; pickMode = PickMode.NONE }
 
     fun choose(pl: Place) {

@@ -239,8 +239,8 @@ fun SettingsScreen(vm: AppVm) {
 
         Column(Modifier.fillMaxWidth().glass(22.dp, SolidColor(C.Panel)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Мои места", style = T.base.copy(fontWeight = FontWeight.SemiBold))
-            PlaceSetting("Дом", vm.home?.title, { vm.setPickMode(PickMode.HOME) }, { vm.store.home = null; vm.home = null })
-            PlaceSetting("Работа", vm.work?.title, { vm.setPickMode(PickMode.WORK) }, { vm.store.work = null; vm.work = null })
+            PlaceSetting("Дом", vm.home?.title, { vm.startPicking(PickMode.HOME) }, { vm.store.home = null; vm.home = null })
+            PlaceSetting("Работа", vm.work?.title, { vm.startPicking(PickMode.WORK) }, { vm.store.work = null; vm.work = null })
         }
 
         Column(Modifier.fillMaxWidth().glass(22.dp, SolidColor(C.Panel)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
