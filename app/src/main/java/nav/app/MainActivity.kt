@@ -3,7 +3,6 @@ package nav.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.Gravity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -106,10 +105,10 @@ private fun MapLayer(vm: AppVm) {
         val start = vm.here ?: LatLon(55.751, 37.618)
         val opts = MapLibreMapOptions.createFromAttributes(ctx)
             .textureMode(true).translucentTextureSurface(true)
-            .camera(CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (vm.here != null) 14.0 else 10.0).build())
+            .camera(CameraPosition.Builder().target(LatLng(start.lat, start.lon)).zoom(if (vm.here != null) 15.0 else 11.0).build())
             .logoEnabled(false)
-            .attributionGravity(Gravity.TOP or Gravity.END)
-            .attributionMargins(intArrayOf(0, (90 * density).toInt(), (8 * density).toInt(), 0))
+            // Attribution (OSM, OpenFreeMap, traffic providers) is shown in Settings; the "i" button overlapped the cards.
+            .attributionEnabled(false)
             .compassEnabled(false)
         MapView(ctx, opts).apply {
             onCreate(null)
@@ -178,13 +177,14 @@ private fun MapLayer(vm: AppVm) {
     // Arrival overview.
     LaunchedEffect(c, vm.screen) {
         if (vm.screen == Screen.ARRIVED) vm.route?.let { c.fit(vm.trail + it.line.pts.takeLast(2), top = 120, bottom = 360) }
-        if (vm.screen == Screen.SEARCH) vm.here?.let { c.center(it, 14.0) }
+        if (vm.screen == Screen.SEARCH) vm.here?.let { c.center(it, 15.0) }
     }
 
-    // First GPS fix on the search screen: move there once.
+    // First known position on the search screen: move there once, at city-street zoom like the mockup.
     var centeredOnFix by remember { mutableStateOf(false) }
-    LaunchedEffect(c, vm.hasFix) {
-        if (vm.hasFix && !centeredOnFix && vm.screen == Screen.SEARCH) { centeredOnFix = true; vm.here?.let { c.center(it, 14.0) } }
+    val known = vm.here != null
+    LaunchedEffect(c, known, vm.hasFix) {
+        if (known && !centeredOnFix && vm.screen == Screen.SEARCH) { centeredOnFix = vm.hasFix; vm.here?.let { c.center(it, 15.0) } }
     }
 
     // Car marker.

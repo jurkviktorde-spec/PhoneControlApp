@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -47,7 +48,7 @@ private val ru = Locale("ru")
 
 @Composable
 fun SearchScreen(vm: AppVm) {
-    Box(Modifier.statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
         val date = SimpleDateFormat("EEEE, d MMMM", ru).format(Date()).replaceFirstChar { it.uppercase() }
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp).fadeUp()) {
             Text(date, style = T.lbl)
@@ -149,7 +150,7 @@ private fun PlaceRow(pl: Place, dist: String?, divider: Boolean, icon: ImageVect
 
 @Composable
 fun PreviewScreen(vm: AppVm) {
-    Box(Modifier.statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(top = 16.dp, start = 18.dp, end = 18.dp).fillMaxWidth().fadeUp(),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Tap({ vm.goSearch() }, Modifier.heightIn(min = 44.dp)) {

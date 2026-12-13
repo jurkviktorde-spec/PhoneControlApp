@@ -88,11 +88,11 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
         style.addLayer(LineLayer("track-casing", "track").withProperties(*round, lineColor(BG), lineWidth(14f), lineOpacity(0.85f)))
         style.addLayer(LineLayer("track", "track").withProperties(*round, lineColor(Expression.get("c")), lineWidth(8f)))
         style.addLayer(CircleLayer("track-start", "track-start").withProperties(circleRadius(7f), circleColor(BG), circleStrokeColor("#EEF1F8"), circleStrokeWidth(3f)))
-        style.addLayer(SymbolLayer("pin", "pin").withProperties(iconImage("pin"), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true)))
+        style.addLayer(SymbolLayer("pin", "pin").withProperties(iconImage("pin"), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(false)))
         style.addLayer(CircleLayer("car-halo", "car").withProperties(circleColor(MINT), circleRadius(18f), circleOpacity(0.5f)))
         style.addLayer(SymbolLayer("car", "car").withProperties(iconImage("car"), iconRotate(Expression.get("b")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-            iconAllowOverlap(true), iconIgnorePlacement(true)))
+            iconAllowOverlap(true), iconIgnorePlacement(false)))
         // The pulsing halo around the car (CSS @keyframes halo: scale .6→1.6, opacity .7→0 over 1.8 s).
         halo = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1800; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
