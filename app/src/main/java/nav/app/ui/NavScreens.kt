@@ -72,7 +72,7 @@ fun NavScreen(vm: AppVm) {
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         // ---- maneuver card with waves ----
         Row(Modifier.padding(top = 18.dp, start = 12.dp, end = 12.dp).fillMaxWidth()
-            .glass(22.dp, diag(tint(C.Mint, 0.20f), Color(0xC00A0F1E))).padding(horizontal = 16.dp, vertical = 14.dp).fadeUp(),
+            .glass(22.dp, diag(tint(C.Mint, 0.20f), Color(0xC00A0F1E)), under = C.Under).padding(horizontal = 16.dp, vertical = 14.dp).fadeUp(),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             TurnBadge(m.turn, near, close)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -96,7 +96,7 @@ fun NavScreen(vm: AppVm) {
 
         vm.toast?.let { msg ->
             Row(Modifier.padding(top = 172.dp, start = 12.dp, end = 12.dp).fillMaxWidth()
-                .glass(22.dp, diag(tint(C.Amber, 0.22f), Color(0x990A0F1E))).padding(horizontal = 14.dp, vertical = 12.dp).fadeUp(),
+                .glass(22.dp, diag(tint(C.Amber, 0.22f), Color(0x990A0F1E)), under = C.Under).padding(horizontal = 14.dp, vertical = 12.dp).fadeUp(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 IcoTile(Icons.warn, C.Amber, 30.dp, 16.dp, 10.dp)
                 Text(msg, style = T.base.copy(fontSize = 14.sp, lineHeight = 20.sp))
@@ -112,7 +112,7 @@ fun NavScreen(vm: AppVm) {
         // Simulation card: why the virtual car drives like this right now.
         if (vm.simMode) {
             Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = 222.dp).width(232.dp)
-                .glass(22.dp, diag(tint(C.Peri, 0.18f), Color(0xBF12182C))).padding(horizontal = 14.dp, vertical = 12.dp),
+                .glass(22.dp, diag(tint(C.Peri, 0.18f), Color(0xBF12182C)), under = C.Under).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(C.Peri))
@@ -263,7 +263,7 @@ private fun LimitSign(kmh: Int, over: Boolean) {
 fun ArrivedScreen(vm: AppVm) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
-            .fillMaxWidth().glass(26.dp, diag(tint(C.Mint, 0.16f), Color(0xBF12182C))).padding(18.dp).fadeUp(),
+            .fillMaxWidth().glass(26.dp, diag(tint(C.Mint, 0.16f), Color(0xBF12182C)), under = C.Under).padding(18.dp).fadeUp(),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column {
                 Text(vm.dest?.title.orEmpty(), style = T.lbl)
@@ -289,8 +289,8 @@ fun ArrivedScreen(vm: AppVm) {
 }
 
 @Composable
-fun StatTile(label: String, value: String, unit: String, note: String?, modifier: Modifier = Modifier) {
-    Column(modifier.glass(18.dp, SolidColor(C.Glass)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+fun StatTile(label: String, value: String, unit: String, note: String?, modifier: Modifier = Modifier, onMap: Boolean = false) {
+    Column(modifier.glass(18.dp, SolidColor(C.Glass), under = if (onMap) C.Under else Color.Transparent).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Text(label, style = T.lbl)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, style = T.num(24)); Text(unit, style = T.base.copy(fontSize = 13.sp, color = C.Sub), modifier = Modifier.padding(bottom = 3.dp))

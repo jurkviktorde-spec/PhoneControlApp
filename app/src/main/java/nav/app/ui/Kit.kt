@@ -73,6 +73,7 @@ object C {
     // so the card is more opaque instead (map labels showed through at 0.72).
     val Panel = Color(0xEB12182C)
     val Glass = Color(0x11FFFFFF)      // rgba(255,255,255,0.065)
+    val Under = Color(0xD90A0F1E)
     val GlassLine = Color(0x1CFFFFFF)  // rgba(255,255,255,0.11)
 }
 
@@ -92,9 +93,10 @@ object T {
 }
 
 /** Glass card: translucent fill, hairline border, big radius. */
-fun Modifier.glass(radius: Dp = 22.dp, fill: Brush = SolidColor(C.Panel), line: Color = C.GlassLine): Modifier {
+fun Modifier.glass(radius: Dp = 22.dp, fill: Brush = SolidColor(C.Panel), line: Color = C.GlassLine, under: Color = Color.Transparent): Modifier {
     val shape = RoundedCornerShape(radius)
-    return this.clip(shape).background(fill, shape).border(1.dp, line, shape)
+    // `under`: dark base for cards lying directly on the map (stands in for the mockup's backdrop blur).
+    return this.clip(shape).background(under, shape).background(fill, shape).border(1.dp, line, shape)
 }
 
 fun tint(c: Color, a: Float) = c.copy(alpha = a)

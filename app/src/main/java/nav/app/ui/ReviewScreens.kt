@@ -102,12 +102,12 @@ fun ReviewScreen(vm: AppVm) {
             }
             // Stat tiles
             Row(Modifier.fadeUp(60), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("В пути", "${st.tripMin}", "мин", clock(trip.start) + " → " + clock(trip.start + (trip.durationSec * 1000).toLong()), Modifier.weight(1f))
-                StatTile("Расстояние", nav.core.Texts.km(trip.meters), "км", trip.via.ifBlank { null }?.let { "через $it" } ?: " ", Modifier.weight(1f))
+                StatTile("В пути", "${st.tripMin}", "мин", clock(trip.start) + " → " + clock(trip.start + (trip.durationSec * 1000).toLong()), Modifier.weight(1f), onMap = true)
+                StatTile("Расстояние", nav.core.Texts.km(trip.meters), "км", trip.via.ifBlank { null }?.let { "через $it" } ?: " ", Modifier.weight(1f), onMap = true)
             }
             Row(Modifier.fadeUp(60), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Средняя скорость", "${st.avg}", "км/ч", "в движении ${st.movingAvg} км/ч", Modifier.weight(1f))
-                StatTile("Максимальная", "${st.maxV.roundToInt()}", "км/ч", "на ${st.maxAtMin} минуте", Modifier.weight(1f))
+                StatTile("Средняя скорость", "${st.avg}", "км/ч", "в движении ${st.movingAvg} км/ч", Modifier.weight(1f), onMap = true)
+                StatTile("Максимальная", "${st.maxV.roundToInt()}", "км/ч", "на ${st.maxAtMin} минуте", Modifier.weight(1f), onMap = true)
             }
             SpeedChart(st, idx)
             JamCard(st)
@@ -179,7 +179,7 @@ private fun ForecastCard(st: TripStats) {
     val tMax = st.trip.durationSec.coerceAtLeast(1.0)
     val lo = (S.minOf { it.arr }.coerceAtMost(tMax)) - 60
     val hi = (S.maxOf { it.arr }.coerceAtLeast(tMax)) + 60
-    Column(Modifier.fillMaxWidth().glass(22.dp, diag(tint(C.Peri, 0.14f), Color(0x0DFFFFFF))).padding(16.dp).fadeUp(240)) {
+    Column(Modifier.fillMaxWidth().glass(22.dp, diag(tint(C.Peri, 0.14f), Color(0x0DFFFFFF)), under = C.Under).padding(16.dp).fadeUp(240)) {
         Text("Как менялся прогноз прибытия", style = T.base.copy(fontWeight = FontWeight.SemiBold))
         Canvas(Modifier.fillMaxWidth().height(80.dp).padding(top = 10.dp)) {
             val w = size.width; val k = size.height / 80f
