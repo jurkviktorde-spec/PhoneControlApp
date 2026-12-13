@@ -69,7 +69,9 @@ object C {
     val Body = Color(0xFFB9C0D3)
     val Chip = Color(0xFFDCE1EE)
     val Off = Color(0xFF5B6378)
-    val Panel = Color(0xB812182C)      // rgba(18,24,44,0.72)
+    // The mockup uses rgba(18,24,44,0.72) plus backdrop blur; Android cannot blur the map under a card,
+    // so the card is more opaque instead (map labels showed through at 0.72).
+    val Panel = Color(0xEB12182C)
     val Glass = Color(0x11FFFFFF)      // rgba(255,255,255,0.065)
     val GlassLine = Color(0x1CFFFFFF)  // rgba(255,255,255,0.11)
 }
