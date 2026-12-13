@@ -203,6 +203,10 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     /** Heading-up follow camera without tilt, as in the mockup (zoom + rotate); the car sits a little below the middle. */
     /** Test switches (see AppVm.debug) to isolate camera problems on the emulator. */
     var debug: Set<String> = emptySet()
+        set(v) {
+            field = v
+            v.filter { it.startsWith("hide-") }.forEach { style.getLayer(it.removePrefix("hide-"))?.setProperties(visibility(Property.NONE)) }
+        }
 
     fun follow(p: LatLon, bearing: Double, durationMs: Int, fly: Boolean) {
         val d = density.toDouble()

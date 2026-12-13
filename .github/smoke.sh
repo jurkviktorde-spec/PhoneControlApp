@@ -52,7 +52,7 @@ go --es screen search; sleep 4
 shot 13-search-with-trip
 
 # If navigation crashed, find which map feature triggers it: restart and try with one feature off at a time.
-for dbg in nocam cam-nopad cam-nobearing cam-z15 cam-noease cam-z15,cam-nobearing; do
+for dbg in hide-road-label hide-road-label,hide-place-minor,hide-place-city hide-building hide-pin,hide-car,hide-car-halo hide-casing,hide-segs,hide-passed hide-traffic; do
   adb shell am force-stop $PKG; adb logcat -b crash -c; sleep 1
   adb shell am start -n $ACT --es dbg $dbg > /dev/null; sleep 12
   go --es dest "52.1505,7.3364,Steinfurt Markt"; sleep 12
