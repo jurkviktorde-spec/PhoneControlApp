@@ -13,12 +13,12 @@ sleep 25
 
 shot() {
   adb exec-out screencap -p > "smoke/$1.png"
-  convert "smoke/$1.png" -resize 540x -quality 70 "smoke/$1.jpg"
+  python3 -c "from PIL import Image; im=Image.open('smoke/$1.png').convert('RGB'); im.thumbnail((540,1200)); im.save('smoke/$1.jpg', quality=70)"
   echo "SHOT-BEGIN $1"; base64 -w0 "smoke/$1.jpg"; echo; echo "SHOT-END $1"
 }
 # Tap the centre of the first view whose text or content-desc contains $1.
 tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tail -1
   adb pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
   local b
   b=$(python3 - "$1" <<'PY'
