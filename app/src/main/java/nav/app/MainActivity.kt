@@ -156,6 +156,8 @@ private fun MapLayer(vm: AppVm) {
                 map.addOnCameraMoveStartedListener { reason ->
                     if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) vm.following = false
                 }
+                // Keep the Compose car/pin exactly on the rendered frame.
+                addOnDidFinishRenderingFrameListener { _, _, _ -> ctl?.project() }
                 map.addOnCameraIdleListener {
                     map.cameraPosition.target?.let { vm.mapCenter = LatLon(it.latitude, it.longitude) }
                 }
@@ -240,7 +242,13 @@ private fun MapLayer(vm: AppVm) {
         else -> vm.gpsBearing ?: 0.0
     }
     LaunchedEffect(c, carPos, carBearing) { c.setCar(if ("nocar" in vm.debug) null else carPos, carBearing) }
-    LaunchedEffect(c, vm.mapRev, vm.screen) { if ((vm.screen == Screen.NAV || vm.screen == Screen.ARRIVED) && "nopassed" !in vm.debug) c.setPassed(vm.trail.toList()) }
+    // Passed part dimmed behind the car, the colored route only ahead of it (as in the mockup).
+    LaunchedEffect(c, vm.mapRev, vm.screen) {
+        if (vm.screen == Screen.NAV || vm.screen == Screen.ARRIVED) {
+            c.setPassed(vm.trail.toList())
+            if (vm.screen == Screen.NAV) c.showRoutes(vm.route, emptyList(), vm.trafficOn, vm.s)
+        }
+    }
 
     // Follow camera: fly in to the arrow, then heading-up follow.
     LaunchedEffect(c, vm.camPhase, vm.following) {

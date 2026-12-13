@@ -335,7 +335,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             s = sim.s; vKmh = sim.vKmh; limitKmh = sim.limitAt(r, s)
             elapsed += dt
             pos = r.line.pointAt(s)
-            heading = smoothHeading(heading, r.line.bearingAt(s, 20.0))
+            heading = smoothHeading(heading, r.line.bearingAt(s, 20.0), if (simMult >= 5) 0.7 else 0.3)
             record()
             if (arrived) { arrive(); return }
         }

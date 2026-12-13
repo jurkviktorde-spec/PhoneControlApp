@@ -95,7 +95,7 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     var haloOn by mutableStateOf(true)
         private set
 
-    private fun project() {
+    fun project() {
         val pr = map.projection
         val cam = map.cameraPosition.bearing
         marks = Marks(
