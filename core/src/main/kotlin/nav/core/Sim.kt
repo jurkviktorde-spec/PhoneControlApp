@@ -15,6 +15,11 @@ class Simulator(private val defaultLimits: DefaultLimits = DefaultLimits.EU) {
     var v = 0.0; private set          // m/s
     var t = 0.0; private set          // seconds since start
     var limitKmh: Double? = null; private set
+    /** Why the car drives the way it does right now (the "Симуляция" card of the mockup). */
+    var why = "Разгоняемся"; private set
+    var whySub = ""; private set
+    private var capWhy = ""
+    private var capSub = ""
 
     data class DefaultLimits(val urban: Double, val rural: Double) {
         companion object {
@@ -60,20 +65,23 @@ class Simulator(private val defaultLimits: DefaultLimits = DefaultLimits.EU) {
     private fun brakingCap(route: Route, time: Double): Double {
         val brake = 2.0 // m/s², comfortable
         var cap = Double.MAX_VALUE
-        fun need(dist: Double, kmh: Double) {
+        fun need(dist: Double, kmh: Double, why: String, sub: String) {
             if (dist < 0) return
             val vc = kmh / 3.6
-            cap = minOf(cap, sqrt(vc * vc + 2 * brake * dist))
+            val c = sqrt(vc * vc + 2 * brake * dist)
+            if (c < cap) { cap = c; capWhy = why; capSub = sub }
         }
+        fun m(d: Double) = "через ${Texts.dist(d)}"
         val horizon = 400.0
         for (m in route.maneuvers) {
             if (m.at <= s + 1 || m.turn == Turn.DEPART) continue
             if (m.at > s + horizon) break
-            need(m.at - s, m.turn.cornerKmh)
+            need(m.at - s, m.turn.cornerKmh, "Тормозим перед манёвром", "${m(m.at - s)}, в повороте до ${m.turn.cornerKmh.toInt()} км/ч")
         }
-        need(route.length - s, 0.0)
-        for (l in route.limits) if (l.from > s && l.from < s + horizon) need(l.from - s, l.kmh)
-        for (sg in route.segs) if (sg.from > s && sg.from < s + horizon && sg.flow != Flow.FREE) need(sg.from - s, sg.speedKmh)
+        need(route.length - s, 0.0, "Подъезжаем к месту", "осталось ${Texts.dist(route.length - s)}")
+        for (l in route.limits) if (l.from > s && l.from < s + horizon) need(l.from - s, l.kmh, "Снижаем до ${l.kmh.toInt()} км/ч", "знак ограничения ${m(l.from - s)}")
+        for (sg in route.segs) if (sg.from > s && sg.from < s + horizon && sg.flow != Flow.FREE)
+            need(sg.from - s, sg.speedKmh, if (sg.flow == Flow.JAM) "Впереди пробка" else "Впереди плотный поток", "${m(sg.from - s)}, поток ${sg.speedKmh.toInt()} км/ч")
         return cap
     }
 
@@ -81,7 +89,18 @@ class Simulator(private val defaultLimits: DefaultLimits = DefaultLimits.EU) {
     fun step(route: Route, dt: Double): Boolean {
         if (s >= route.length) { v = 0.0; return true }
         limitKmh = limitAt(route, s)
-        val target = minOf(cruiseAt(route, s, t) / 3.6, brakingCap(route, t))
+        val cruise = cruiseAt(route, s, t) / 3.6
+        val cap = brakingCap(route, t)
+        val target = minOf(cruise, cap)
+        val lim = limitKmh ?: 0.0
+        val seg = route.segs.getOrNull(route.segIndexAt(s))
+        when {
+            cap < cruise && cap < v + 0.5 -> { why = capWhy; whySub = capSub }
+            seg?.flow == Flow.JAM -> { why = "Пробка: едем рывками"; whySub = "поток около ${seg.speedKmh.toInt()} км/ч" }
+            seg?.flow == Flow.DENSE -> { why = "Плотный поток"; whySub = "держимся скорости потока, ~${seg.speedKmh.toInt()} км/ч" }
+            target - v > 1.5 -> { why = "Разгоняемся до ${(target * 3.6).toInt()} км/ч"; whySub = "ограничение ${lim.toInt()} км/ч" }
+            else -> { why = "Едем по ограничению ${lim.toInt()} км/ч"; whySub = "дорога свободна" }
+        }
         val accel = if (v < 14) 2.2 else if (v < 25) 1.3 else 0.8
         val dv = target - v
         v = if (dv > 0) v + minOf(dv, accel * dt) else v + maxOf(dv, -3.5 * dt)

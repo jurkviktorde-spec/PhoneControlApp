@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -108,7 +109,21 @@ fun NavScreen(vm: AppVm) {
             vm.limitKmh?.let { LimitSign(it.roundToInt(), vm.vKmh > it + 3) }
             SpeedGauge(vm.vKmh, vm.limitKmh)
         }
-        if (!vm.following) Pill({ vm.following = true }, true, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = 240.dp)) {
+        // Simulation card: why the virtual car drives like this right now.
+        if (vm.simMode) {
+            Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = 222.dp).width(232.dp)
+                .glass(22.dp, diag(tint(C.Peri, 0.18f), Color(0xBF12182C))).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(C.Peri))
+                    Text("Симуляция · ${vm.simMult}×", style = T.lbl.copy(color = C.Peri))
+                }
+                Text(vm.simWhy, style = T.base.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp))
+                if (vm.simWhySub.isNotBlank()) Text(vm.simWhySub, style = T.small)
+            }
+        }
+        if (!vm.following) Pill({ vm.following = true }, true, Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+            .padding(start = 18.dp, bottom = if (vm.simMode) 340.dp else 240.dp)) {
             Ico(Icons.target, C.Mint, 18.dp); Text("К машине", style = T.base.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
         }
 
@@ -144,7 +159,7 @@ fun NavScreen(vm: AppVm) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (vm.simMode) {
                     Tap({ vm.addJam() }, Modifier.height(44.dp), RoundedCornerShape(12.dp), SolidColor(tint(C.Amber, 0.14f)), tint(C.Amber, 0.35f)) {
-                        Text("Пробка впереди", style = T.base.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = C.Amber), modifier = Modifier.padding(horizontal = 12.dp))
+                        Text("+ Пробка", style = T.base.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = C.Amber), modifier = Modifier.padding(horizontal = 12.dp))
                     }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
                         listOf(1, 2, 5, 10).forEach { k ->
@@ -239,8 +254,8 @@ private fun SpeedGauge(v: Double, limit: Double?) {
 
 @Composable
 private fun LimitSign(kmh: Int, over: Boolean) {
-    Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White).border(5.dp, C.Red, CircleShape), contentAlignment = Alignment.Center) {
-        Text("$kmh", style = T.num(if (kmh >= 100) 15 else 18, 800, if (over) C.Red else Color(0xFF111111)))
+    Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White).border(5.dp, Color(0xFFE5484D), CircleShape), contentAlignment = Alignment.Center) {
+        Text("$kmh", style = T.num(if (kmh >= 100) 16 else 19, 800, if (over) Color(0xFFE5484D) else C.Bg))
     }
 }
 

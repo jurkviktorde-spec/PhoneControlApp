@@ -96,6 +96,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var s by mutableStateOf(0.0)            // meters along the active route
     var vKmh by mutableStateOf(0.0)
     var heading by mutableStateOf(0.0)
+    var simWhy by mutableStateOf("")
+    var simWhySub by mutableStateOf("")
     var pos by mutableStateOf<LatLon?>(null)
     var limitKmh by mutableStateOf<Double?>(null)
     var traveled by mutableStateOf(0.0)     // meters driven on earlier versions of the route
@@ -333,6 +335,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             val dt = dtReal * simMult
             val arrived = sim.step(r, dt)
             s = sim.s; vKmh = sim.vKmh; limitKmh = sim.limitAt(r, s)
+            simWhy = sim.why; simWhySub = sim.whySub
             elapsed += dt
             pos = r.line.pointAt(s)
             heading = smoothHeading(heading, r.line.bearingAt(s, 20.0), if (simMult >= 5) 0.7 else 0.3)
