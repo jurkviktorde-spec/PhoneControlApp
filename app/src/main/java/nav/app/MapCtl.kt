@@ -201,11 +201,17 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
     }
 
     /** Heading-up follow camera without tilt, as in the mockup (zoom + rotate); the car sits a little below the middle. */
+    /** Test switches (see AppVm.debug) to isolate camera problems on the emulator. */
+    var debug: Set<String> = emptySet()
+
     fun follow(p: LatLon, bearing: Double, durationMs: Int, fly: Boolean) {
         val d = density.toDouble()
-        val cp = CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(17.0).tilt(0.0).bearing(bearing)
-            .padding(0.0, 260 * d, 0.0, 140 * d).build()
-        if (fly) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
+        val b = CameraPosition.Builder().target(LatLng(p.lat, p.lon))
+            .zoom(if ("cam-z15" in debug) 15.0 else 17.0).tilt(0.0)
+            .bearing(if ("cam-nobearing" in debug) 0.0 else bearing)
+        if ("cam-nopad" !in debug) b.padding(0.0, 260 * d, 0.0, 140 * d)
+        val cp = b.build()
+        if (fly || "cam-noease" in debug) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
         else map.easeCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs, false)
     }
 

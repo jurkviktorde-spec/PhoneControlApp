@@ -179,7 +179,7 @@ private fun MapLayer(vm: AppVm) {
 
     val c = ctl ?: return
 
-    LaunchedEffect(c, vm.debug) { c.halo("nohalo" !in vm.debug) }
+    LaunchedEffect(c, vm.debug) { c.halo("nohalo" !in vm.debug); c.debug = vm.debug }
     LaunchedEffect(c, vm.trafficOn, vm.tomtomKey, vm.hereKey, vm.mapboxKey) { c.setTraffic(vm.tomtomKey, vm.hereKey, vm.mapboxKey, vm.trafficOn) }
 
     // Routes per screen.
