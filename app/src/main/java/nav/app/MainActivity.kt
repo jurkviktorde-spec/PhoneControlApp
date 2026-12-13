@@ -251,7 +251,7 @@ private fun MapLayer(vm: AppVm) {
     }
     LaunchedEffect(c, vm.pos, vm.heading) {
         if (vm.screen == Screen.NAV && vm.camPhase == 2 && vm.following && "nocam" !in vm.debug) {
-            vm.pos?.let { c.follow(it, vm.heading, if (vm.simMode) 260 else 1000, fly = false) }
+            vm.pos?.let { c.follow(it, vm.heading, if (!vm.simMode) 1000 else if (vm.simMult >= 5) 0 else 260, fly = false) }
         }
     }
 }

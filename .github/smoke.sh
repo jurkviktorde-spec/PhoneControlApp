@@ -38,7 +38,7 @@ go --ei mult 10; sleep 25
 shot 06-nav-10x
 go --ez jam true; sleep 2
 shot 07-nav-jam-toast
-sleep 150
+sleep 330
 shot 08-arrived-or-late
 go --es screen review; sleep 8
 shot 09-review

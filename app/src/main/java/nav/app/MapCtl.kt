@@ -213,7 +213,8 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
             .bearing(if ("cam-nobearing" in debug) 0.0 else bearing)
         if ("cam-nopad" !in debug) b.padding(0.0, 260 * d, 0.0, 140 * d)
         val cp = b.build()
-        if (fly || "cam-noease" in debug) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
+        if (durationMs <= 0) map.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+        else if (fly || "cam-noease" in debug) map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs)
         else map.easeCamera(CameraUpdateFactory.newCameraPosition(cp), durationMs, false)
     }
 }

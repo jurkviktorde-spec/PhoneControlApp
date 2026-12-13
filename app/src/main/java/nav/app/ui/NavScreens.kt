@@ -106,7 +106,7 @@ fun NavScreen(vm: AppVm) {
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 222.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             vm.limitKmh?.let { LimitSign(it.roundToInt(), vm.vKmh > it + 3) }
-            SpeedGauge(vm.vKmh)
+            SpeedGauge(vm.vKmh, vm.limitKmh)
         }
         if (!vm.following) Pill({ vm.following = true }, true, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = 240.dp)) {
             Ico(Icons.target, C.Mint, 18.dp); Text("К машине", style = T.base.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
@@ -218,15 +218,17 @@ private fun RecChip(vm: AppVm) {
 }
 
 @Composable
-private fun SpeedGauge(v: Double) {
+private fun SpeedGauge(v: Double, limit: Double?) {
     Box(Modifier.size(84.dp).glass(42.dp, SolidColor(C.Panel)), contentAlignment = Alignment.Center) {
-        val col = if (v > 60) C.Red else C.Mint
+        // Red only above the current limit (+3 km/h tolerance, same as the limit sign); the ring fills to the limit.
+        val col = if (limit != null && v > limit + 3) C.Red else C.Mint
+        val full = maxOf(90.0, (limit ?: 0.0) * 1.3)
         Canvas(Modifier.fillMaxSize()) {
             val u = size.width / 84f
             val r = 34 * u
             val tl = Offset(42 * u - r, 42 * u - r)
             drawArc(Color(0x1AFFFFFF), 0f, 360f, false, tl, Size(2 * r, 2 * r), style = Stroke(6 * u))
-            drawArc(col, -90f, (v.coerceAtMost(90.0) / 90 * 360).toFloat(), false, tl, Size(2 * r, 2 * r), style = Stroke(6 * u, cap = StrokeCap.Round))
+            drawArc(col, -90f, (v.coerceAtMost(full) / full * 360).toFloat(), false, tl, Size(2 * r, 2 * r), style = Stroke(6 * u, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${v.roundToInt()}", style = T.num(24).copy(lineHeight = 24.sp))
