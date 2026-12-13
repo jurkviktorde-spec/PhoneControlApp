@@ -3,8 +3,11 @@ name: Android APK
 on:
   push:
     branches: ["**"]
-  pull_request:
   workflow_dispatch:
+  # Weekly run keeps the cached signing key alive (GitHub drops caches unused for 7 days).
+  # No pull_request trigger: fork PRs could read the cache.
+  schedule:
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: write
