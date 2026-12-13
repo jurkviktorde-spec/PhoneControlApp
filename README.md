@@ -25,7 +25,7 @@ APK собирает GitHub Actions на каждый пуш. Сборка ве�
 
 Локально: Android Studio или `./gradlew :app:assembleRelease`. Чистое ядро (геометрия, ETA, симулятор, разбор TomTom/OSRM) без Android SDK: `./gradlew -PcoreOnly :core:test`.
 
-Чтобы обновления ставились поверх без удаления, добавьте в секреты репозитория постоянный ключ подписи: `SIGNING_KEYSTORE_B64` (keystore в base64), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Без них APK подписывается временным debug-ключом.
+Чтобы обновления ставились поверх без удаления, добавьте в секреты репозитория постоянный ключ подписи: `SIGNING_KEYSTORE_B64` (keystore в base64), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Без них сборка один раз создаёт ключ и хранит его в кэше GitHub Actions (еженедельный запуск по расписанию не даёт кэшу истечь).
 
 ## Шрифты
 

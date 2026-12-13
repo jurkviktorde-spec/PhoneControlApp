@@ -31,27 +31,55 @@ jobs:
       - name: Core tests
         run: ./gradlew :core:test --no-daemon
 
+      # Signing key: repository secrets if set, otherwise one key generated once and kept in the
+      # Actions cache, so every build has the same signature and updates install over the old app.
+      - name: Restore cached signing key
+        id: keycache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.navkey
+          key: navigator-signing-key-v1
+
       - name: Release signing key
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           if [ -n "$SIGNING_KEYSTORE_B64" ]; then
             echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            {
+              echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD"
+              echo "SIGNING_KEY_ALIAS=$SIGNING_KEY_ALIAS"
+              echo "SIGNING_KEY_PASSWORD=$SIGNING_KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
           else
-            echo "No signing secret: the APK will be signed with a throwaway debug key."
-            mkdir -p ~/.config/.android ~/.android
-            keytool -genkeypair -keystore ~/.config/.android/debug.keystore -storepass android -keypass android \
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            cp ~/.config/.android/debug.keystore ~/.android/debug.keystore
+            mkdir -p ~/.navkey
+            if [ ! -f ~/.navkey/release.jks ]; then
+              echo "Generating the app signing key (kept in the Actions cache)."
+              keytool -genkeypair -keystore ~/.navkey/release.jks -storetype PKCS12 -alias navigator \
+                -keyalg RSA -keysize 2048 -validity 10000 -storepass navigator-ci -keypass navigator-ci -dname "CN=Navigator"
+            fi
+            {
+              echo "SIGNING_STORE_FILE=$HOME/.navkey/release.jks"
+              echo "SIGNING_STORE_PASSWORD=navigator-ci"
+              echo "SIGNING_KEY_ALIAS=navigator"
+              echo "SIGNING_KEY_PASSWORD=navigator-ci"
+            } >> "$GITHUB_ENV"
           fi
+
+      - name: Save signing key to cache
+        if: steps.keycache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.navkey
+          key: navigator-signing-key-v1
 
       - name: Build APK
         env:
           TOMTOM_KEY: ${{ secrets.TOMTOM_KEY }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Rename APK
@@ -64,7 +92,7 @@ jobs:
 
       # Every build of main replaces the "latest" release, so the phone always has one fixed download link.
       - name: Publish latest release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
