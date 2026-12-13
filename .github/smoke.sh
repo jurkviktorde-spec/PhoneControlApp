@@ -8,7 +8,7 @@ ACT=$PKG/nav.app.MainActivity
 adb install -r -g Navigator.apk
 adb emu geo fix 7.6080 52.1320 || true   # Greven: longitude latitude
 sleep 2
-adb logcat -c
+adb logcat -c; adb logcat -b crash -c
 adb shell am start -n $ACT
 sleep 25
 
@@ -16,8 +16,14 @@ shot() {
   adb exec-out screencap -p > "smoke/$1.png"
   python3 -c "from PIL import Image; im=Image.open('smoke/$1.png').convert('RGB'); im.thumbnail((540,1200)); im.save('smoke/$1.jpg', quality=72)"
   echo "SHOT-BEGIN $1"; base64 -w0 "smoke/$1.jpg"; echo; echo "SHOT-END $1"
+  crashlog "$1"
 }
-go() { adb shell am start -n $ACT "$@" > /dev/null; }
+go() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1; adb shell am start -n $ACT "$@" > /dev/null; }
+# Print any crash of our app (Java or native) as soon as it happens.
+crashlog() {
+  adb logcat -d -b crash > smoke/crash.txt 2>/dev/null
+  if [ -s smoke/crash.txt ]; then echo "CRASH-LOG after $1:"; head -120 smoke/crash.txt; adb logcat -b crash -c; fi
+}
 
 shot 01-search
 go --es q "Steinfurt"; sleep 8
