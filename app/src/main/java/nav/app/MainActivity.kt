@@ -69,6 +69,35 @@ class MainActivity : ComponentActivity() {
             }
             App(vm)
         }
+        handleTestIntent(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleTestIntent(intent)
+    }
+
+    /**
+     * Test hooks for the emulator screenshot run (adb shell am start ... --es dest "lat,lon,Title" etc.).
+     * They only drive the same public actions the buttons call.
+     */
+    private fun handleTestIntent(i: android.content.Intent?) {
+        val ex = i?.extras ?: return
+        window.decorView.post {
+            val vm = vmRef ?: return@post
+            ex.getString("q")?.let { vm.onQuery(it) }
+            ex.getString("dest")?.split(",", limit = 3)?.takeIf { it.size == 3 }?.let { (la, lo, t) ->
+                vm.choose(nav.core.Place(t, "", LatLon(la.toDouble(), lo.toDouble())))
+            }
+            if (ex.getBoolean("sim", false)) vm.startNav(simulate = true)
+            if (ex.containsKey("mult")) vm.simMult = ex.getInt("mult")
+            if (ex.getBoolean("jam", false)) vm.addJam()
+            when (ex.getString("screen")) {
+                "review" -> vm.openReview()
+                "settings" -> vm.screen = Screen.SETTINGS
+                "search" -> vm.goSearch()
+            }
+        }
     }
 }
 
