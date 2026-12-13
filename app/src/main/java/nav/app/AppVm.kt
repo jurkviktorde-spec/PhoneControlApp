@@ -86,6 +86,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var routing by mutableStateOf(false)
     var routeError by mutableStateOf<String?>(null)
 
+    /** Switches for the emulator test run to isolate map features ("nocam", "nohalo", "nocar", "nopassed"). */
+    var debug by mutableStateOf(emptySet<String>())
+
     // ---- navigation ----
     var simMode by mutableStateOf(false)
     var simMult by mutableIntStateOf(1)
@@ -275,6 +278,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             lastProviderError = null
             fetchRoutes(from, to, gpsBearing).onSuccess {
                 routes = it
+                sel = fastestIndex()
                 routeError = when {
                     it.isEmpty() -> "Маршрут не найден"
                     lastProviderError != null -> "Пробки: ${lastProviderError}"

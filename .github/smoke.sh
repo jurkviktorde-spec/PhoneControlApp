@@ -51,6 +51,15 @@ shot 12-settings
 go --es screen search; sleep 4
 shot 13-search-with-trip
 
+# If navigation crashed, find which map feature triggers it: restart and try with one feature off at a time.
+for dbg in nocam nohalo nocar nopassed; do
+  adb shell am force-stop $PKG; adb logcat -b crash -c; sleep 1
+  adb shell am start -n $ACT --es dbg $dbg > /dev/null; sleep 12
+  go --es dest "52.1505,7.3364,Steinfurt Markt"; sleep 12
+  go --ez sim true; sleep 15
+  if adb logcat -d -b crash | grep -q "Fatal signal"; then echo "BISECT $dbg: still crashes"; else echo "BISECT $dbg: no crash"; fi
+done
+
 adb logcat -d > smoke/logcat.txt
 grep -E "Navigator|nav\.app" smoke/logcat.txt | grep -iE "error|exception" | head -20
 if grep -E "FATAL EXCEPTION" smoke/logcat.txt; then

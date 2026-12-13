@@ -107,6 +107,11 @@ class MapCtl(private val map: MapLibreMap, private val style: Style, private val
 
     fun dispose() { halo?.cancel() }
 
+    fun halo(on: Boolean) {
+        if (on) { if (halo?.isRunning != true) halo?.start() }
+        else { halo?.cancel(); style.getLayer("car-halo")?.setProperties(visibility(Property.NONE)) }
+    }
+
     private fun ll(p: LatLon) = Point.fromLngLat(p.lon, p.lat)
     private fun line(pts: List<LatLon>) = LineString.fromLngLats(pts.map { ll(it) })
 

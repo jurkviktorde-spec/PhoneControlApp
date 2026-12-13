@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         val ex = i?.extras ?: return
         window.decorView.post {
             val vm = vmRef ?: return@post
+            ex.getString("dbg")?.let { vm.debug = it.split(",").toSet() }
             ex.getString("q")?.let { vm.onQuery(it) }
             ex.getString("dest")?.split(",", limit = 3)?.takeIf { it.size == 3 }?.let { (la, lo, t) ->
                 vm.choose(nav.core.Place(t, "", LatLon(la.toDouble(), lo.toDouble())))
@@ -178,6 +179,7 @@ private fun MapLayer(vm: AppVm) {
 
     val c = ctl ?: return
 
+    LaunchedEffect(c, vm.debug) { c.halo("nohalo" !in vm.debug) }
     LaunchedEffect(c, vm.trafficOn, vm.tomtomKey, vm.hereKey, vm.mapboxKey) { c.setTraffic(vm.tomtomKey, vm.hereKey, vm.mapboxKey, vm.trafficOn) }
 
     // Routes per screen.
@@ -233,18 +235,18 @@ private fun MapLayer(vm: AppVm) {
         } ?: 0.0
         else -> vm.gpsBearing ?: 0.0
     }
-    LaunchedEffect(c, carPos, carBearing) { c.setCar(carPos, carBearing) }
-    LaunchedEffect(c, vm.mapRev, vm.screen) { if (vm.screen == Screen.NAV || vm.screen == Screen.ARRIVED) c.setPassed(vm.trail.toList()) }
+    LaunchedEffect(c, carPos, carBearing) { c.setCar(if ("nocar" in vm.debug) null else carPos, carBearing) }
+    LaunchedEffect(c, vm.mapRev, vm.screen) { if ((vm.screen == Screen.NAV || vm.screen == Screen.ARRIVED) && "nopassed" !in vm.debug) c.setPassed(vm.trail.toList()) }
 
     // Follow camera: fly in to the arrow, then heading-up follow.
     LaunchedEffect(c, vm.camPhase, vm.following) {
-        if (vm.screen != Screen.NAV) return@LaunchedEffect
+        if (vm.screen != Screen.NAV || "nocam" in vm.debug) return@LaunchedEffect
         val p = vm.pos ?: return@LaunchedEffect
         if (vm.camPhase == 1) c.follow(p, vm.heading, 1600, fly = true)
         if (vm.camPhase == 2 && vm.following) c.follow(p, vm.heading, 600, fly = true)
     }
     LaunchedEffect(c, vm.pos, vm.heading) {
-        if (vm.screen == Screen.NAV && vm.camPhase == 2 && vm.following) {
+        if (vm.screen == Screen.NAV && vm.camPhase == 2 && vm.following && "nocam" !in vm.debug) {
             vm.pos?.let { c.follow(it, vm.heading, if (vm.simMode) 260 else 1000, fly = false) }
         }
     }
